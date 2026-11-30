@@ -43,6 +43,7 @@ import { initDivergenceDrag } from './divergence-drag';
 import { initFicheNav } from './fiche-nav';
 import { initFicheMedia } from './fiche-media';
 import { initSheetClassifications } from './classifications-ui';
+import { compileTable, compileSelect, setupCompileDialog } from './compile-table';
 import { initRomerUI, planRomer, drawRomer, romerReserve, sameReserve, removeRomer, romerSettings, RomerReserve } from './romer';
 import { initHub } from './hub';
 import { enlargeEmptyNodeHitbox } from './hitbox';
@@ -2568,50 +2569,29 @@ const startApp = () => {
       } 
   });
 
-  document.getElementById('cmenu-compile')?.addEventListener('click', (e) => { e.stopPropagation(); ui.contextMenu.style.display = 'none'; if (state.activeNode) { ui.compileModal.style.display = 'flex'; } });
+  let compiledXlsxCols: { title: string; width: number }[] = []; // colonnes du dernier tableau compilé (compile-table.ts)
+  const compileDialog = setupCompileDialog(() => (state.activeNode && !state.activeNode.hasClass('box') ? state.activeNode : null));
+  document.getElementById('cmenu-compile')?.addEventListener('click', (e) => { e.stopPropagation(); ui.contextMenu.style.display = 'none'; if (state.activeNode) { compileDialog.open(); ui.compileModal.style.display = 'flex'; } });
   document.getElementById('compile-cancel')?.addEventListener('click', () => ui.compileModal.style.display = 'none');
   document.getElementById('compile-generate')?.addEventListener('click', () => { 
     ui.compileModal.style.display = 'none'; 
     if (!state.activeNode) return; 
     
-    const targetRank = (document.getElementById('compile-rank') as HTMLSelectElement).value; 
-    let nodesToCompile = state.activeNode.union(state.activeNode.successors('node')); 
-    if (targetRank !== 'Tous') { 
-        nodesToCompile = nodesToCompile.filter((n: any) => n.data('rank') === targetRank); 
-    } 
-    
-    let htmlContent = ''; 
-    state.currentXlsxRows = [];
+    // Taxons retenus : options de la fenêtre (type, rang, statut, époque, feuille, tri) — compile-table.ts.
+    // Colonnes communes à l'aperçu, au CSV et à l'Excel : compile-table.ts (rubriques de la fiche).
     state.currentXlsxTitle = state.activeNode.data('name') || t('table.sheet_name');
-    let csvContent = `${t('label.name')};${t('label.status')};${t('label.rank')};${t('label.period')};${t('label.author')};${t('label.date')};${t('label.size')};${t('label.mass')};${t('label.dist')};${t('label.iucn')};${t('label.diagnose')};${t('label.synapo')};${t('label.notes')};${t('label.biblio')}\n`; 
-    const escapeCSV = (str: string) => `"${(str || '').replace(/"/g, '""')}"`; 
-    
-    nodesToCompile.forEach((n: any) => { 
-      if (!n.data('name') || n.data('name').trim() === '' || n.hasClass('box')) return; 
-      const d = n.data(); 
-      const displayName = (d.extinct ? '\u2020 ' : '') + d.name; 
-      
-      const displayRank = t('rank.' + d.rank) !== ('rank.' + d.rank) ? t('rank.' + d.rank) : (d.rank || '');
-      const displayStatus = t('data.' + d.status?.toLowerCase()) !== ('data.' + d.status?.toLowerCase()) ? t('data.' + d.status?.toLowerCase()) : (d.status || '');
-
-      htmlContent += `<tr style="border-bottom:1px solid var(--border-color);"><td style="padding:6px; border:1px solid var(--border-color); font-style:${d.isItalic?'italic':'normal'}; font-weight:${d.isBold?'bold':'normal'};">${displayName}</td><td style="padding:6px; border:1px solid var(--border-color);">${displayStatus}</td><td style="padding:6px; border:1px solid var(--border-color);">${displayRank}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.period || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.author || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.discoveryDate || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.size || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.mass || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.distribution || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.diagnose || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.synapomorphies || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.notes || ''}</td><td style="padding:6px; border:1px solid var(--border-color);">${d.biblio || ''}</td></tr>`; 
-      
-      csvContent += `${escapeCSV(displayName)};${escapeCSV(displayStatus)};${escapeCSV(displayRank)};${escapeCSV(d.period)};${escapeCSV(d.author)};${escapeCSV(d.discoveryDate)};${escapeCSV(d.size)};${escapeCSV(d.mass)};${escapeCSV(d.distribution)};${escapeCSV(d.iucn)};${escapeCSV(d.diagnose)};${escapeCSV(d.synapomorphies)};${escapeCSV(d.notes)};${escapeCSV(d.biblio)}\n`; 
-
-      state.currentXlsxRows.push([
-          { v: displayName, italic: !!d.isItalic }, { v: displayStatus }, { v: displayRank },
-          { v: d.period }, { v: d.author }, { v: d.discoveryDate }, { v: d.size },
-          { v: d.mass }, { v: d.distribution }, { v: d.iucn }, { v: d.diagnose },
-          { v: d.synapomorphies }, { v: d.notes }, { v: d.biblio }
-      ]); 
-    });
-    
-    const tbody = document.getElementById('data-table-body'); 
-    if(tbody) tbody.innerHTML = htmlContent; 
-    state.currentCSVData = csvContent; 
+    const kept = compileSelect(state.activeNode, compileDialog.read());
+    const table = compileTable(cy, kept);
+    const thead = document.getElementById('data-table-head-row');
+    if (thead) thead.innerHTML = table.headHtml;
+    const tbody = document.getElementById('data-table-body');
+    if (tbody) tbody.innerHTML = table.bodyHtml;
+    state.currentXlsxRows = table.xlsxRows;
+    compiledXlsxCols = table.xlsxCols;
+    state.currentCSVData = table.csv;
     
     const title = document.getElementById('table-title'); 
-    if(title) title.innerText = `${t('compile.table_data')} ${state.activeNode.data('name')} (${targetRank})`; 
+    if(title) title.innerText = `${t('compile.table_data')} ${state.activeNode.data('name')} (${t(kept.length === 1 ? 'compile.count_one' : 'compile.count').replace('{n}', String(kept.length))})`; 
     ui.tableModal.style.display = 'flex'; 
   });
   document.getElementById('table-close')?.addEventListener('click', () => ui.tableModal.style.display = 'none');
@@ -2632,23 +2612,7 @@ const startApp = () => {
       csvBtn.parentElement?.insertBefore(btn, csvBtn);
 
       btn.addEventListener('click', async () => {
-          const cols = [
-              { title: t('label.name'),     width: 34 },
-              { title: t('label.status'),   width: 16 },
-              { title: t('label.rank'),     width: 22 },
-              { title: t('label.period'),   width: 18 },
-              { title: t('label.author'),   width: 20 },
-              { title: t('label.date'),     width: 14 },
-              { title: t('label.size'),     width: 14 },
-              { title: t('label.mass'),     width: 12 },
-              { title: t('label.dist'),     width: 36 },
-              { title: t('label.iucn'),     width: 24 },
-              { title: t('label.diagnose'), width: 46 },
-              { title: t('label.synapo'),   width: 46 },
-              { title: t('label.notes'),    width: 46 },
-              { title: t('label.biblio'),   width: 36 }
-          ];
-          await saveExcelFile(state.currentXlsxTitle, cols, state.currentXlsxRows, window.electronAPI);
+          await saveExcelFile(state.currentXlsxTitle, compiledXlsxCols, state.currentXlsxRows, window.electronAPI);
       });
   })();
 

@@ -151,7 +151,15 @@ export function initFileIO(ctx: AppContext) {
     }
     loadRecentFilesUI();
   }
+  /**
+   * Avant de remplacer l'arbre par un autre fichier : modifications non enregistrées → confirmation
+   * (même forme que « Nouveau » : OK = ouvrir et perdre les modifications, Annuler = rester).
+   */
+  function confirmLeaveUnsaved(): boolean {
+      return !state.hasUnsavedChanges || confirm(t('confirm.open_other'));
+  }
   async function openRecent(file: any) {
+    if (!confirmLeaveUnsaved()) return;
     try {
       let treeData = file.data;
       if (file.path && window.electronAPI && window.electronAPI.readFileDirect) {
@@ -325,6 +333,7 @@ export function initFileIO(ctx: AppContext) {
   ui.btnSaveAs.onclick = () => executeSave(true);
   ui.btnSaveLegacy.onclick = () => executeSaveLegacyCopy();
   ui.btnLoad.onclick = async () => {
+      if (!confirmLeaveUnsaved()) return;
       if (window.electronAPI && window.electronAPI.openFile) {
           const result = await window.electronAPI.openFile(); 
           if (result.success && result.data && result.fileName) {
@@ -566,6 +575,7 @@ export function initFileIO(ctx: AppContext) {
     }
   }
   (window as any)._loadOSFile = async (filePath: string) => {
+      if (!confirmLeaveUnsaved()) return; // fichier ouvert depuis Windows (double-clic) dans une fenêtre déjà ouverte
       const result = await window.electronAPI.readFileDirect(filePath);
       if (result.success && result.data && result.fileName) {
           await loadTreeFromBuffer(result.data as Uint8Array, result.fileName, result.filePath);
@@ -575,6 +585,7 @@ export function initFileIO(ctx: AppContext) {
       }
   };
   async function handleFileOpen(file: File) {
+    if (!confirmLeaveUnsaved()) { ui.fileInput.value = ''; return; }
     const filePath = (file as any).path;
     if (filePath && window.electronAPI && window.electronAPI.readFileDirect) {
         const result = await window.electronAPI.readFileDirect(filePath);

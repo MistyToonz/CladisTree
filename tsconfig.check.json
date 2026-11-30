@@ -1,0 +1,7 @@
+{
+  "//": "Vérification de types SÉMANTIQUE (npm run typecheck). `tsc --noEmit` seul s'arrête aux erreurs de syntaxe de @types/node (trop récent pour TS 4.5) et ne vérifie alors rien dans src/. index.ts et preload.ts (processus principal, qui importent Electron et donc @types/node) sont exclus.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [], "noEmit": true },
+  "include": ["src/**/*"],
+  "exclude": ["src/index.ts", "src/preload.ts"]
+}

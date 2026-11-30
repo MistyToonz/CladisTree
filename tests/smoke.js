@@ -527,6 +527,100 @@ const results = {};
       try { await window._loadOSFile(${JSON.stringify(ttag2Path)}); await wait(700); } finally { window.confirm = c0; }
       r.multi = { asked: asked2.length, columnQuestion: asked2.filter(m => m.includes('6/3') && m.includes('[5]/8')).length, labels: cy.edges('[supportLabel]').map(e => e.data('supportLabel')).sort() };
       return r;`);
+    // Correctifs 1.4.1 : frise de la fiche dans l'ordre du temps, tableau « Compiler les données » aligné et complet,
+    // italique en chronogramme, confirmation avant d'ouvrir un autre fichier, lignée sans charabia.
+    const fixPath = path.join(tmp, 'correctifs.phylo');
+    fs.writeFileSync(fixPath, JSON.stringify({ version: '1.0', currentRootId: 'R', graph: { elements: [
+      node('R', 'Vertebrata', { period: '500' }), node('L1', 'Tetrapoda', { period: '380' }), node('L2', 'Amniota', { period: '320' }), node('L3', 'Sauropsida', { period: '300' }),
+      node('L4', 'Archosauria', { period: '250' }), node('L5', 'Dinosauria <&> test', { period: '235' }),
+      node('T', 'Tyrannosaurus rex', { period: '68-66', isItalic: true, rank: 'Espèce', extinct: true, imgCredits: 'Dessin : X', sheetImage: '', author: 'Osborn', iucn: 'EX' }),
+      node('S', 'Manospondylus gigas', { period: '67', status: 'Synonyme', synonymTargetId: 'T' }),
+      edge('R', 'L1'), edge('L1', 'L2'), edge('L2', 'L3'), edge('L3', 'L4'), edge('L4', 'L5'), edge('L5', 'T'), edge('L5', 'S') ] } }));
+    await step('correctifs 1.4.1', `${H} await window._loadOSFile(${JSON.stringify(fixPath)}); await wait(600);
+      const r = {};
+      // Frise de la fiche : Crétacé, étages du plus ancien (Berriasien) au plus récent (Maastrichtien).
+      cy.nodes().unselect(); cy.$id('T').select(); key('f', { ctrl: true }); await wait(500);
+      const zoom = document.getElementById('timeline-zoom-content');
+      const titles = zoom ? [...zoom.children].map(c => c.title.split(' (')[0]) : [];
+      r.timeline = { first: titles[0], last: titles[titles.length - 1], count: titles.length };
+      // Lignée longue (abrégée) : pas de morceau de balise dans le texte ; nom échappé.
+      const lin = document.getElementById('lineage-container') || document.querySelector('[id*=lineage]');
+      r.lineage = { text: lin ? lin.innerText.split(String.fromCharCode(10)).join(' ').slice(0, 160) : null, junk: lin ? /style=|cursor:help|<|&lt;/.test(lin.innerText.replace('<&>', '')) : null };
+      key('Escape'); await wait(200);
+      // Compiler les données : en-tête et lignes de même largeur, nouvelles rubriques.
+      cy.nodes().unselect(); cy.$id('R').select(); key('f', { ctrl: true }); await wait(300); key('Escape'); await wait(200); // fiche : nœud actif = R
+      document.getElementById('cmenu-compile').click(); await wait(200); document.getElementById('compile-generate').click(); await wait(300);
+      const heads = [...document.querySelectorAll('#data-table-head-row th')].map(th => th.innerText);
+      const rows = [...document.querySelectorAll('#data-table-body tr')].map(tr => [...tr.children].map(td => td.innerText));
+      const rowT = rows.find(rw => rw[0].includes('Tyrannosaurus')); const rowS = rows.find(rw => rw[0].includes('Manospondylus'));
+      r.table = { cols: heads.length, rowsSameWidth: rows.every(rw => rw.length === heads.length), synonym: rowS ? rowS[heads.indexOf(${JSON.stringify('Synonyme de')})] : null,
+        iucn: rowT ? rowT[heads.findIndex(h => /IUCN|UICN/.test(h))] : null, author: rowT ? rowT[heads.findIndex(h => h === 'Auteur')] : null, escaped: rows.some(rw => rw[0] === 'Dinosauria <&> test') };
+      document.getElementById('table-close').click();
+      // Italique en chronogramme : à l'ouverture dans ce mode, puis après Ctrl+I dans ce mode.
+      document.getElementById('btn-layout-chrono').click(); await wait(800);
+      r.italic = { openedInChrono: cy.$id('T').style('font-style') };
+      cy.nodes().unselect(); cy.$id('L4').select(); key('i', { ctrl: true }); await wait(500); r.italic.toggled = cy.$id('L4').style('font-style');
+      key('i', { ctrl: true }); await wait(300); document.getElementById('btn-layout-normal').click(); await wait(400);
+      // Ouvrir un autre fichier avec des modifications non enregistrées : question ; Annuler = rester.
+      // (modifications non enregistrées : les deux Ctrl+I ci-dessus)
+      const c0 = window.confirm; const asked = [];
+      window.confirm = m => { asked.push(m); return false; };
+      try { await window._loadOSFile(${JSON.stringify(romerPath)}); await wait(500); } finally { window.confirm = c0; }
+      r.openGuard = { asked: asked.length, stayed: cy.$id('L1').length === 1 };
+      return r;`);
+    // Compiler les données : options (type, rang, statut, époque, ordre, taxon de départ) — sur le fichier des correctifs.
+    await step('compiler : options', `${H} await window._loadOSFile(${JSON.stringify(fixPath)}); await wait(600);
+      cy.nodes().unselect(); cy.$id('R').select(); key('f', { ctrl: true }); await wait(300); key('Escape'); await wait(200);
+      document.getElementById('cmenu-compile').click(); await wait(200);
+      const set = (id, v) => { const el = document.getElementById(id); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('change')); };
+      const count = () => parseInt(document.getElementById('compile-count').textContent, 10);
+      const r = { all: count(), rankOptions: [...document.getElementById('compile-rank').options].map(o => o.textContent) };
+      set('compile-kind', 'terminal'); r.terminal = count(); set('compile-kind', 'internal'); r.internal = count(); set('compile-kind', 'all');
+      set('compile-status', 'Synonyme'); r.synonyms = count(); set('compile-status', '');
+      set('compile-age', 'extinct'); r.extinct = count(); set('compile-age', 'all');
+      set('compile-self', false); r.withoutSelf = count(); set('compile-self', true);
+      set('compile-kind', 'terminal'); set('compile-sort', 'alpha'); document.getElementById('compile-generate').click(); await wait(300);
+      r.alphaRows = [...document.querySelectorAll('#data-table-body tr')].map(tr => tr.children[0].innerText);
+      document.getElementById('table-close').click(); set('compile-kind', 'all'); set('compile-sort', 'tree');
+      return r;`);
+    // Romérogramme : seuls les taxons TERMINAUX comptent, y compris dans un clade replié (le profil ne change pas).
+    const foldPath = path.join(tmp, 'romer-replie.phylo');
+    fs.writeFileSync(foldPath, JSON.stringify({ version: '1.0', currentRootId: 'R', graph: { elements: [
+      node('R', 'Racine', { period: '320' }), node('X', 'Clade X', { period: '260' }), node('x1', 'x1', { period: '250-150' }),
+      node('Y', 'Sous-clade Y', { period: '240-60' }), node('y1', 'y1', { period: '230-200' }), node('y2', 'y2', { period: '220-210' }), node('y3', 'y3', { period: '100-60' }),
+      node('Z', 'Clade Z', { period: '200' }), node('z1', 'z1', { period: '190-0' }), node('z2', 'z2', { period: '150-0' }),
+      edge('R', 'X'), edge('X', 'x1'), edge('X', 'Y'), edge('Y', 'y1'), edge('Y', 'y2'), edge('Y', 'y3'), edge('R', 'Z'), edge('Z', 'z1'), edge('Z', 'z2') ] } }));
+    await step('romérogramme : taxons terminaux seulement', `${H} await window._loadOSFile(${JSON.stringify(foldPath)}); await wait(600);
+      document.getElementById('btn-layout-chrono').click(); await wait(800);
+      const d = document.getElementById('romer-depth'); d.value = '1'; d.dispatchEvent(new Event('change'));
+      if (!document.getElementById('romer-toggle').classList.contains('active')) document.getElementById('romer-toggle').click(); await wait(800);
+      const snap = () => { const n = cy.$id('romer-X'); return { max: n.data('romerMax'), total: n.data('romerTotal'), shape: n.data('romerPoints') }; };
+      const open = snap();
+      cy.nodes().unselect(); cy.$id('Y').select(); key(' ', { ctrl: true }); await wait(800);
+      const folded = snap(); key(' ', { ctrl: true }); await wait(500);
+      document.getElementById('romer-toggle').click(); await wait(400); document.getElementById('btn-layout-normal').click(); await wait(400);
+      return { total: open.total, max: open.max, foldedTotal: folded.total, sameShape: open.shape === folded.shape };`);
+    // Taille estimée de l'export : annoncée sous les réglages, comparée à la taille réelle du fichier produit.
+    // Fenêtre au premier plan : en arrière-plan, Chromium ne réveille plus les minuteries qu'une fois par minute.
+    await send('Page.bringToFront');
+    await step('export : taille estimée', `${H} await window._loadOSFile(${JSON.stringify(manyPath)}); await wait(700);
+      const fmt = document.getElementById('export-select'), sc = document.getElementById('export-scale-select'), est = document.getElementById('export-estimate');
+      const bytes = uri => Math.floor((uri.length - uri.indexOf(',') - 1) * 3 / 4);
+      const out = {};
+      for (const [f, s] of [['png', '1'], ['png', '3'], ['jpeg', '1'], ['svg', '1'], ['nwk', '1']]) {
+        fmt.value = f; fmt.dispatchEvent(new Event('change')); sc.value = s; sc.dispatchEvent(new Event('change'));
+        for (let i = 0; i < 40 && !/[0-9] (o|Ko|Mo)/.test(est.textContent); i++) await wait(100);
+        await wait(300);
+        const shown = est.textContent;
+        let real = null;
+        // Fichier réel produit seulement en basse résolution (la haute = images de plusieurs dizaines de Mpx, trop lent ici).
+        if (f === 'png' && s === '1') real = bytes(cy.png({ full: true, bg: 'transparent', scale: 1 }));
+        if (f === 'jpeg' && s === '1') real = bytes(cy.jpg({ full: true, bg: '#ffffff', scale: 1 }));
+        if (f === 'svg') real = new TextEncoder().encode(cy.svg({ full: true, bg: 'transparent', scale: 1 })).length;
+        out[f + '@' + s] = { shown, real };
+      }
+      fmt.value = 'png'; fmt.dispatchEvent(new Event('change')); sc.value = '3'; sc.dispatchEvent(new Event('change'));
+      return out;`);
     // Noms : « H.sapiens » (sans espace) reconnu à l'ouverture (rang, genre) ; titre de la fiche selon « Noms complets / compacts ».
     const namesPath = path.join(tmp, 'noms-abreges.phylo');
     fs.writeFileSync(namesPath, JSON.stringify({ version: '1.0', currentRootId: 'R', graph: { elements: [node('R', 'Hominidae'), node('G', 'Homo'), node('s1', 'H.sapiens'), node('s2', 'H. erectus'), edge('R', 'G'), edge('G', 's1'), edge('G', 's2')] } }));

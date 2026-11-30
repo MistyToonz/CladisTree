@@ -99,26 +99,33 @@ export function initSidePanel(ctx: AppContext) {
       if (hScroll) hScroll.style.right = '415px';
       ctx.updateFicheNav(); // boutons ← / → : taxon terminal précédent / suivant (fiche-nav.ts)
   }
+  /** Ancêtres nommés du nœud (racine d'abord), boîtes exclues. */
+  function lineageOf(node: any): { name: string; italic: boolean }[] {
+    const path: { name: string; italic: boolean }[] = []; let curr: any = node;
+    while (curr && curr.length > 0) {
+      if (!curr.hasClass('box')) {
+        const d = curr.data();
+        if (d.name && d.name.trim() !== '') path.unshift({ name: (d.extinct ? '† ' : '') + d.name, italic: !!d.isItalic });
+      }
+      curr = curr.incomers('node').first();
+    }
+    return path;
+  }
+  const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /** Lignée en texte simple (PDF de la fiche) : complète, sans balises. */
+  const lineageText = (node: any) => lineageOf(node).map(p => p.name).join(' > ');
+  /**
+   * Lignée en HTML (fiche) : noms échappés, italiques ; au-delà de 4 niveaux, abrégée en « A > ... > Y > Z »,
+   * la lignée complète en infobulle. (Ne jamais en retirer les balises par expression régulière : l'infobulle
+   * contient des « > » — c'était le charabia en bas du PDF.)
+   */
   function buildLineageString(node: any, full: boolean = false) {
-    let path: string[] = []; let curr: any = node;
-    while (curr && curr.length > 0) { 
-      if (!curr.hasClass('box')) { 
-        const d = curr.data(); 
-        if (d.name && d.name.trim() !== '') {
-            let name = (d.extinct ? '\u2020 ' : '') + d.name; 
-            if (d.isItalic) name = `<i>${name}</i>`; 
-            path.unshift(name); 
-        }
-      } 
-      curr = curr.incomers('node').first(); 
-    }
-    
+    const path = lineageOf(node);
+    const html = (p: { name: string; italic: boolean }) => (p.italic ? `<i>${escapeHtml(p.name)}</i>` : escapeHtml(p.name));
     if (!full && path.length > 4) {
-        const fullText = path.join(' > ').replace(/<[^>]+>/g, '').replace(/"/g, '&quot;');
-        return `${path[0]} > <span title="${fullText}" style="cursor:help; font-weight:bold; letter-spacing:2px; color:#2196F3;">...</span> > ${path[path.length - 2]} > ${path[path.length - 1]}`;
+        return `${html(path[0])} &gt; <span title="${escapeHtml(lineageText(node))}" style="cursor:help; font-weight:bold; letter-spacing:2px; color:#2196F3;">...</span> &gt; ${html(path[path.length - 2])} &gt; ${html(path[path.length - 1])}`;
     }
-    
-    return path.join(' > ');
+    return path.map(html).join(' &gt; ');
   }
   
   ui.btnClosePanel.addEventListener('click', closeSidePanel); 
@@ -190,8 +197,11 @@ export function initSidePanel(ctx: AppContext) {
                 ui.timelineZoomContent.innerHTML = '';
                 
                 intersectingPeriods.forEach(period => {
+                    // Étages rangés du plus ANCIEN au plus récent, comme la frise et l'indicateur rouge : chrono-data
+                    // les liste du plus récent au plus ancien, et ces blocs s'empilent dans l'ordre (frise à l'envers).
+                    // `i` = rang d'origine, pour garder la même nuance de couleur que sur les autres frises.
                     const stages = stagesOf(period);
-                    stages.forEach((sub, i) => {
+                    stages.map((sub, i) => ({ sub, i })).sort((a, b) => b.sub.s - a.sub.s).forEach(({ sub, i }) => {
                         const subDuration = sub.s - sub.e;
                         const subWidthPct = (subDuration / zoomDuration) * 100;
 
@@ -324,7 +334,7 @@ export function initSidePanel(ctx: AppContext) {
         if (tNode.length > 0) synNameStr = '= ' + LayoutEngine.getDynamicNodeName(tNode, state, 'full');
     }
 
-    const lineageStr = buildLineageString(state.activeNode).replace(/<[^>]+>/g, '');
+    const lineageStr = lineageText(state.activeNode); // lignée complète, en texte simple
     // PDF : toujours le nom complet (« Homo sapiens »), quel que soit l'affichage choisi.
     const pdfData = { ...state.activeNode.data(), name: ficheName(state.activeNode, 'full') || state.activeNode.data('name') };
     await generateFichePdf(pdfData, state.appSettings, lineageStr, synNameStr, GEO_DETAILS, window.electronAPI);

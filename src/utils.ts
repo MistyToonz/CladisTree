@@ -160,8 +160,21 @@ export const STYLE_MENU_HTML = `
 
 export const COMPILE_MODAL_HTML = `
   <h3 style="margin:0; border-bottom:1px solid var(--border-color); padding-bottom:10px;">${t('compile.title')}</h3>
-  <label style="font-weight:bold;">${t('compile.filter')}</label>
-  <select id="compile-rank" style="padding:6px;"><option value="Tous">${t('compile.all')}</option></select>
+  <div style="display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center;">
+    <label for="compile-kind" style="font-weight:bold;">${t('compile.kind')}</label>
+    <select id="compile-kind" style="padding:6px;"><option value="all">${t('compile.kind_all')}</option><option value="terminal">${t('compile.kind_terminal')}</option><option value="internal">${t('compile.kind_internal')}</option></select>
+    <label for="compile-rank" style="font-weight:bold;">${t('label.rank')}</label>
+    <select id="compile-rank" style="padding:6px;"><option value="">${t('compile.rank_all')}</option></select>
+    <label for="compile-status" style="font-weight:bold;">${t('label.status')}</label>
+    <select id="compile-status" style="padding:6px;"><option value="">${t('compile.status_all')}</option></select>
+    <label for="compile-age" style="font-weight:bold;">${t('compile.age')}</label>
+    <select id="compile-age" style="padding:6px;"><option value="all">${t('compile.age_all')}</option><option value="extinct">${t('compile.age_extinct')}</option><option value="extant">${t('compile.age_extant')}</option></select>
+    <label for="compile-sort" style="font-weight:bold;">${t('compile.sort')}</label>
+    <select id="compile-sort" style="padding:6px;"><option value="tree">${t('compile.sort_tree')}</option><option value="alpha">${t('compile.sort_alpha')}</option><option value="age">${t('compile.sort_age')}</option></select>
+  </div>
+  <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="compile-sheet"> ${t('compile.sheet_only')}</label>
+  <label style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" id="compile-self" checked> ${t('compile.include_self')}</label>
+  <div id="compile-count" style="opacity:0.75; font-style:italic;"></div>
   <div style="display:flex; gap:10px; margin-top:10px; justify-content:flex-end;">
     <button id="compile-cancel" style="padding:6px 12px; cursor:pointer; background:var(--bg-input); color:var(--text-input); border:1px solid var(--border-color); border-radius:var(--btn-radius);">${t('btn.cancel')}</button>
     <button id="compile-generate" style="padding:6px 12px; cursor:pointer; background:#2196F3; color:white; border:none; font-weight:bold; box-shadow:var(--panel-shadow); border-radius:var(--btn-radius);">${t('compile.generate')}</button>
@@ -179,9 +192,7 @@ export const TABLE_MODAL_HTML = `
   <div style="flex:1; overflow:auto; padding:10px; background:#ffffff;">
     <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
       <thead style="background:var(--bg-hover); position:sticky; top:0; z-index:10; color:var(--text-main);">
-        <tr>
-          <th style="padding:6px; border:1px solid var(--border-color);">${t('label.name')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.status')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.rank')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.period')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.date')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.author')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.size')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.mass')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.dist')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.synapo')}</th><th style="padding:6px; border:1px solid var(--border-color);">${t('label.notes')}</th>
-        </tr>
+        <tr id="data-table-head-row"></tr><!-- colonnes : compile-table.ts -->
       </thead>
       <tbody id="data-table-body" style="color:var(--text-main);"></tbody>
     </table>

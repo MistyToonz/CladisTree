@@ -15,6 +15,7 @@ import { exportGraphToPdf } from './export';
 import { fromCyNode, writeNewick, writeNexus } from './phylo-formats';
 import { findTreeRootId } from './tree-utils';
 import type { AppContext } from './app-context';
+import { initExportEstimate } from './export-estimate';
 
 export function initGraphExport(ctx: AppContext) {
   const { ui, cy } = ctx;
@@ -28,6 +29,7 @@ export function initGraphExport(ctx: AppContext) {
   };
   ui.exportSelect?.addEventListener('change', syncTransparentOption);
   syncTransparentOption();
+  initExportEstimate(ctx); // « Taille estimée » sous les réglages d'export (export-estimate.ts)
   ui.btnExport.onclick = async () => {
       cy.elements().unselect();
       const format = ui.exportSelect.value; 

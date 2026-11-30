@@ -210,11 +210,15 @@ export const planRomer = (cy: any, rootId: string, ageToX: (age: number) => numb
     }
     const plans: RomerPlan[] = [];
     level.forEach((clade: any, i: number) => {
+        // Masqués par le fuseau : les descendants AFFICHÉS. Comptés : les vrais taxons TERMINAUX du clade, y compris
+        // ceux d'un clade replié ou d'une sous-feuille (un nœud interne n'est jamais compté, même daté ou replié :
+        // le profil ne change pas quand on replie un clade).
         const inner = clade.successors('node').not('.box, .romer-spindle').filter((n: any) => n.visible());
+        const all = clade.successors('node').not('.box, .romer-spindle');
         // Un taxon terminal (ex. le taxon le plus basal, seul à côté d'un clade) forme son propre fuseau,
         // d'épaisseur 1, s'il est daté par un intervalle ; un âge ponctuel reste dessiné normalement.
-        const isLeaf = inner.length === 0;
-        const leaves = isLeaf ? clade : inner.filter((n: any) => kidsOf(n).length === 0);
+        const isLeaf = all.length === 0;
+        const leaves = isLeaf ? clade : all.filter((n: any) => n.outgoers('node').not('.box, .romer-spindle').length === 0);
         const ranges = leaves.map((n: any) => ageRange(n.data('period'))).filter((r: any) => r) as [number, number][];
         if (ranges.length === 0) return;                // clade non daté : dessiné normalement
         const own = ageRange(clade.data('period'));

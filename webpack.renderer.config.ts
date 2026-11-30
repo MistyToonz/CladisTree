@@ -9,7 +9,8 @@ rules.push({
 
 // AJOUTE CE BLOC POUR LES IMAGES :
 rules.push({
-  test: /\.(png|jpe?g|gif|svg)$/i,
+  // Images, et vidéos pour les animations de marque (src/assets/animations).
+  test: /\.(png|jpe?g|gif|svg|webp|webm|mp4)$/i,
   type: 'asset/resource',
 });
 

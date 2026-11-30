@@ -110,9 +110,7 @@ export const TABLE_MODAL_HTML = `
   <div style="flex:1; overflow:auto; padding:10px; background:#ffffff;">
     <table style="width:100%; border-collapse:collapse; text-align:left; font-size:13px;">
       <thead style="background:var(--bg-hover); position:sticky; top:0; z-index:10; color:var(--text-main);">
-        <tr>
-          <th style="padding:6px; border:1px solid var(--border-color);">Nom</th><th style="padding:6px; border:1px solid var(--border-color);">Statut</th><th style="padding:6px; border:1px solid var(--border-color);">Rang</th><th style="padding:6px; border:1px solid var(--border-color);">Période (en Ma)</th><th style="padding:6px; border:1px solid var(--border-color);">Découverte</th><th style="padding:6px; border:1px solid var(--border-color);">Auteur</th><th style="padding:6px; border:1px solid var(--border-color);">Taille</th><th style="padding:6px; border:1px solid var(--border-color);">Masse</th><th style="padding:6px; border:1px solid var(--border-color);">Répartition</th><th style="padding:6px; border:1px solid var(--border-color);">Synapomorphies</th><th style="padding:6px; border:1px solid var(--border-color);">Notes</th>
-        </tr>
+        <tr id="data-table-head-row"></tr>
       </thead>
       <tbody id="data-table-body" style="color:#000;"></tbody>
     </table>

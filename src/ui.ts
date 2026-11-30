@@ -96,6 +96,7 @@ export const initUI = (logoPT: string, logoNormal: string, logoPeigne: string, l
                                 <input type="checkbox" id="export-transparent" checked style="margin:0; cursor:pointer;">
                                 <span id="lbl-export-transparent">${t('export.transparent')}</span>
                             </label>
+                            <div id="export-estimate" style="font-size:11px; opacity:0.75; min-height:14px;"></div>
                             <button id="btn-export" style="padding:4px; cursor:pointer; background:#2196F3; color:white; border:none; border-radius:3px; font-size:11px; width:100%;">Go</button>
                         </div>
                     </div>

@@ -282,6 +282,9 @@ export class LayoutEngine {
                 renderWidth: finalW, renderHeight: finalH,
                 textMarginX: txtOffsetX, textMarginY: txtOffsetY,
                 labelW: blockW, labelH: blockH, displayName: dynamicName, computedLabel: labelText,
+                // Gras / italique : lus par le style des nœuds (fontWeight / fontStyle). Sans eux, un nom passé en
+                // italique en chronogramme, ou un fichier ouvert dans ce mode, restait en romain.
+                fontWeight: node.data('isBold') ? 'bold' : 'normal', fontStyle: node.data('isItalic') ? 'italic' : 'normal',
                 cHeight: finalH, cTextMarginX: txtOffsetX, cTextMarginY: txtOffsetY,
                 bgUrls: bgUrls.length > 0 ? bgUrls : null, bgWidthsStr: bgWidths.length > 0 ? bgWidths.join(', ') : '0px', 
                 bgHeightsStr: bgHeights.length > 0 ? bgHeights.join(', ') : '0px', bgPosXsStr: bgPosXs.length > 0 ? bgPosXs.join(', ') : '50%', 
